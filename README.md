@@ -8,11 +8,11 @@ Open https://mariomarroquin3.github.io/transmission_simulator/ or open `index.ht
 
 ## Two operators
 
-1. Both people open the page.
-2. One selects **Switcher** and the other **Cámaras** under **Mi puesto**.
-3. Both type the same six-character room code and press **Conectar**. After connecting, the page address includes the code and can be shared.
+The start menu offers **Solo** or **En equipo** (team). For a team:
 
-An optional third device can select **Pantalla** in the same room. It shows preview and program, and while it is connected both operators stop seeing the images and the stage map.
+1. Everyone opens the page and chooses **En equipo**.
+2. One selects **Switcher** and another **Cámaras**.
+3. All type the same six-character room code and press **Entrar**. The page address includes the code and can be shared.
 
 Live state is relayed through Supabase Realtime and is not stored. Anyone who knows a room code can join that room. The page loads `supabase-js` from jsDelivr only when connecting.
 
@@ -23,6 +23,7 @@ Live state is relayed through Supabase Realtime and is not stored. Anyone who kn
 - Four programs: talk, interview, Watchtower study, and monologues and skits.
 - Free mode, and simulation mode where a director gives orders and framing is graded.
 - Speaker change animation and a framing guide.
+- Transitions mode: a ten-step run through talk, skit, interview and Watchtower study, with participants walking in while the speaker stays on the platform.
 
 ## Keyboard
 
