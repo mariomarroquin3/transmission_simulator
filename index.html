@@ -44,6 +44,12 @@ body.ext :is(.mon,#map,#map+.mut,.ctl h2:nth-of-type(2)){display:none}
 #menu{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;padding:24px 12px}#menu[hidden],#mTeam[hidden],#mSolo[hidden],#rooms[hidden]{display:none}
 .box{max-width:640px;margin:auto}#menu h1{font-size:24px}#menu h2{font-size:13px;color:var(--mut);margin:20px 0 8px}
 .opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.opts button{text-align:left;padding:14px}.opts b{display:block;font-size:16px}
+.presets button.on b{color:#111}#keypad{margin-bottom:12px}.keys{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.keys button{width:46px;height:46px;padding:0;font-weight:700;font-size:17px}
+.keys #enter{width:96px;margin-left:10px;font-size:14px}.keys #enter.ready{background:var(--grn);border-color:var(--grn);color:#fff}
+.rocker{display:flex;flex-direction:column;width:96px;margin:8px auto;border:2px solid var(--line);border-radius:30px;overflow:hidden;background:#101216}
+.rocker button{height:62px;border:0;border-radius:0;touch-action:none;user-select:none;font-size:18px;background:linear-gradient(#4a505b,#2b2f37)}
+.rocker button+button{border-top:3px solid #101216}.rocker button:active{background:#15171c;box-shadow:inset 0 3px 8px #000}.rocker small{display:block;font-size:11px}
+body[data-role=sw] #keypad{display:none}
 #order{font-size:16px;font-weight:700;margin:6px 0}.mut{color:var(--mut);font-size:12px}
 </style>
 </head>
@@ -94,17 +100,20 @@ body.ext :is(.mon,#map,#map+.mut,.ctl h2:nth-of-type(2)){display:none}
 <div class="ctl">
   <div class="panel"><h2>Control de cámara</h2>
     <div class="lcd" id="lcd"></div>
-    <div class="row" style="justify-content:center"><button data-sel="0">CAM 1</button><button data-sel="1">CAM 2</button></div>
     <div id="joy" aria-label="Joystick"><div id="knob"></div></div>
-    <div class="zoom"><button id="zout">Zoom −</button><button id="zin">Zoom +</button></div>
+    <div class="rocker" aria-label="Zoom"><button id="zin">▲<small>Acercar</small></button><button id="zout">▼<small>Alejar</small></button></div>
     <label class="mut">Velocidad <input type="range" id="speed" min="1" max="10" value="5"></label>
   </div>
   <div class="panel"><h2>Presets</h2>
+    <div id="keypad">
+      <div class="row"><button data-sel="0">CAM 1</button><button data-sel="1">CAM 2</button></div>
+      <div class="keys"><button data-key="0">1</button><button data-key="1">2</button><button data-key="2">3</button><button data-key="3">4</button><button data-key="4">5</button><button data-key="5">6</button><button data-key="6">7</button><button data-key="7">8</button><button id="enter">ENTER</button></div>
+    </div>
     <div class="row" style="margin-bottom:8px"><button id="mCall" class="on">CALL</button><button id="mStore">STORE (guardar)</button><button id="reset">Restaurar originales</button></div>
     <div class="presets" id="presets"></div>
     <h2 style="margin-top:12px">Plataforma completa <span style="text-transform:none">(amarillo CAM 1, celeste CAM 2)</span></h2>
     <canvas id="map" width="800" height="450" style="max-width:480px"></canvas>
-    <div class="mut" style="margin-top:8px">Teclado: C cambia de cámara · 1–8 preset · G guardar/llamar · flechas mover · + y − zoom · espacio CUT · Enter AUTO</div>
+    <div class="mut" style="margin-top:8px">Teclado: C cambia de cámara · 1–8 preset y Enter para llamarlo · G guardar/llamar · flechas mover · + y − zoom · espacio CUT · A AUTO</div>
   </div>
 </div>
 <script>
@@ -191,18 +200,26 @@ function call(n){
   c.move={from:{x:c.x,y:c.y,w:c.w},to:p,t:0,d:.3+dist/(140+ +$('speed').value*110)};
   c.last='CALL '+(n+1);msg=p.name;acts[sel]++;moved(sel);ui();
 }
-function mode(s){store=s;ui()}
+function mode(s){store=s;pending=null;ui()}
+// As on the real controller, a call is only prepared until ENTER is pressed.
+let pending=null;
+function choose(n){if(store)return call(n);const p=presets[sel][n];if(!p)return;pending={cam:sel,n};msg=p.name;ui()}
+function enter_(){if(!pending||pending.cam!==sel)return;const n=pending.n;pending=null;call(n);ui()}
+function select(i){if(i!==sel){pending=null;msg=''}sel=i;ui()}
 function take(mix){if(fade||tb||pgm===pvw)return;const a=pgm;pgm=pvw;pvw=a;if(game&&pgm===game.o[1])game.taken=true;if(mix)fade={from:a,t:0};msg=mix?'AUTO':'CUT';ui()}
 function setBus(bus,n){if(fade||tb)return;if(bus==='pgm'){if(game&&n!==pgm&&n===game.o[1])game.taken=true;if(pvw===n)pvw=pgm;pgm=n}else{if(pgm===n)pgm=pvw;pvw=n}ui()}
 const names=()=>presets[sel];
 function ui(){
+  if(pending&&pending.cam!==sel)pending=null;
+  document.querySelectorAll('[data-key]').forEach(b=>{b.disabled=!presets[sel][+b.dataset.key];b.classList.toggle('on',!!pending&&pending.n===+b.dataset.key)});
+  $('enter').classList.toggle('ready',!!pending);
   document.querySelectorAll('[data-sel]').forEach(b=>b.classList.toggle('on',+b.dataset.sel===sel));
   document.querySelectorAll('[data-pgm]').forEach(b=>b.classList.toggle('on',+b.dataset.pgm===pgm));
   document.querySelectorAll('[data-pvw]').forEach(b=>b.classList.toggle('on',+b.dataset.pvw===pvw));
   $('mCall').classList.toggle('on',!store);$('mStore').classList.toggle('on',store);
   $('capA').textContent='AL AIRE · '+SRC[pgm];$('capP').textContent='PREVIEW · '+SRC[pvw];
   $('presets').replaceChildren(...names().map((p,i)=>{const b=document.createElement('button'),t=document.createElement('b');
-    t.textContent=(store?'Guardar en ':'Call ')+(i+1);b.append(t,p.name);b.onclick=()=>call(i);return b}));
+    t.textContent=(store?'Guardar en ':'Call ')+(i+1);b.append(t,p.name);b.onclick=()=>choose(i);if(pending&&pending.cam===sel&&pending.n===i)b.classList.add('on');return b}));
 }
 
 function draw(x,src,c){
@@ -274,6 +291,7 @@ function judge(now){
   say(pvw===n?(err?'Preview: '+err+'.':'Preview bien encuadrado: haz el corte.'):`Pon CAM ${n+1} en preview.`);
 }
 function setMode(kind){
+  pending=null;
   game=kind==='free'?null:{ok:0,air:0,wrong:0,i:0,script:kind==='trans'?SCRIPT:null};
   $('game').hidden=!game;for(const[id,k]of[['free','free'],['practice','sim'],['trans','trans']])$(id).classList.toggle('on',k===kind);
   $('scene').disabled=$('change').disabled=kind==='trans';ora={dx:0,dy:0};walk=null;enter=null;
@@ -285,7 +303,9 @@ $('change').onclick=()=>{startWalk();if(game)next()};
 
 /* ---------- controls ---------- */
 const held=new Set();let joy={x:0,y:0};
-document.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{sel=+b.dataset.sel;msg='';ui()});
+document.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>select(+b.dataset.sel));
+document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>choose(+b.dataset.key));
+$('enter').onclick=enter_;
 document.querySelectorAll('[data-pgm]').forEach(b=>b.onclick=()=>setBus('pgm',+b.dataset.pgm));
 document.querySelectorAll('[data-pvw]').forEach(b=>b.onclick=()=>setBus('pvw',+b.dataset.pvw));
 $('cut').onclick=()=>take(false);$('auto').onclick=()=>take(true);
@@ -306,14 +326,14 @@ J.onpointerup=J.onpointercancel=()=>{joy={x:0,y:0};knob()};
 // Shift changes the character of the zoom keys between keydown and keyup.
 const keyName=k=>k==='='?'+':k==='_'?'-':k;
 addEventListener('keydown',e=>{
-  if(!$('menu').hidden||e.target.matches('select,input')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!$('menu').hidden||e.target.matches('select,#code')||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=keyName(e.key);
-  if(role==='screen'||(role==='cam'&&(k===' '||k==='Enter')))return;
-  if(role==='sw'&&k!==' '&&k!=='Enter')return;
+  if(role==='screen'||(role==='cam'&&(k===' '||k.toLowerCase()==='a')))return;
+  if(role==='sw'&&k!==' '&&k.toLowerCase()!=='a')return;
   if(k.startsWith('Arrow')||k==='+'||k==='-'){held.add(k)}
-  else if(k===' ')take(false);else if(k==='Enter')take(true);
-  else if(k>='1'&&k<='8'){if(!e.repeat)call(+k-1)}
-  else if(k.toLowerCase()==='c'){sel=1-sel;ui()}
+  else if(k===' ')take(false);else if(k.toLowerCase()==='a')take(true);else if(k==='Enter'){if(!e.repeat)enter_()}
+  else if(k>='1'&&k<='8'){if(!e.repeat)choose(+k-1)}
+  else if(k.toLowerCase()==='c')select(1-sel);
   else if(k.toLowerCase()==='g')mode(!store);
   else return;
   e.preventDefault();
@@ -361,7 +381,7 @@ function receive(){
 function setRole(r){
   if(game)setMode('free');
   if(r==='all'&&room&&!hosted){room.leave();room=null}
-  role=r;document.body.dataset.role=r;document.body.classList.remove('ext');for(const id of['pvw','pgm']){$(id).width=r==='screen'?1280:640;$(id).height=r==='screen'?720:360}seen=null;$('game').hidden=true;$('link').textContent='';
+  role=r;document.body.dataset.role=r;pending=null;document.body.classList.remove('ext');for(const id of['pvw','pgm']){$(id).width=r==='screen'?1280:640;$(id).height=r==='screen'?720:360}seen=null;$('game').hidden=true;$('link').textContent='';
     if(r==='all'&&room)room.presence({role:null,st:null}).catch(()=>{});
   cams.forEach(c=>c.move=null);showRooms();ui();
 }
@@ -444,7 +464,7 @@ function frame(now){
   if($('guide').checked){const x=g.pvw,{width:cw,height:ch}=cv.pvw;x.strokeStyle='#ffffffaa';x.lineWidth=1;x.beginPath();for(const k of[1/3,2/3]){x.moveTo(cw*k,0);x.lineTo(cw*k,ch);x.moveTo(0,ch*k);x.lineTo(cw,ch*k)}x.stroke()}
   view(g.map,{x:W/2,y:H/2,w:W},cv.map);
   cams.forEach((c,i)=>{const h=c.w*H/W,k=.5;g.map.strokeStyle=i?'#3ad0ff':'#ffd400';g.map.lineWidth=i===sel?5:2;g.map.strokeRect((c.x-c.w/2)*k,(c.y-h/2)*k,c.w*k,h*k)});
-  const c=cams[sel],lcd=`CAM ${sel+1} ${sel===pgm?'● AL AIRE':'  preview'}\n${store?'STORE: elige número':c.last+(c.move?' …':'')}\nZOOM x${(W/c.w).toFixed(1)}\n${msg}`;
+  const c=cams[sel],lcd=`CAM ${sel+1} ${sel===pgm?'● AL AIRE':'  preview'}\n${store?'STORE: elige número':pending?`CALL ${pending.n+1} · pulsa ENTER`:c.last+(c.move?' …':'')}\nZOOM x${(W/c.w).toFixed(1)}\n${msg}`;
   if($('lcd').textContent!==lcd)$('lcd').textContent=lcd;
   if(game)judge(now);
   publish();

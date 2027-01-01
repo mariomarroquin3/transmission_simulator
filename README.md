@@ -18,7 +18,7 @@ Live state is relayed through Supabase Realtime and is not stored. Anyone who kn
 
 ## Features
 
-- Two PTZ cameras with presets (4 on CAM 1, 8 on CAM 2), joystick, zoom, speed and preset storing.
+- Two PTZ cameras with presets (4 on CAM 1, 8 on CAM 2), joystick, zoom rocker, number keys with Enter, speed and preset storing.
 - Switcher with CAM 1, CAM 2, PC 1, PC 2, preview/program buses, CUT, AUTO, T-bar and fade to black.
 - Four programs: talk, interview, Watchtower study, and monologues and skits.
 - Free mode, and simulation mode where a director gives orders and framing is graded.
@@ -30,12 +30,13 @@ Live state is relayed through Supabase Realtime and is not stored. Anyone who kn
 | Key | Action |
 | --- | --- |
 | C | Switch camera |
-| 1-8 | Call preset |
+| 1-8 | Prepare a preset call |
+| Enter | Run the prepared call |
 | G | Toggle store / call |
 | Arrows | Pan and tilt |
 | + / - | Zoom |
 | Space | Cut |
-| Enter | Auto |
+| A | Auto |
 
 ## Limitations
 
