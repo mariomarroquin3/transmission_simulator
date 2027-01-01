@@ -4,7 +4,15 @@ Practice tool for a two-camera broadcast crew. It runs in the browser as a singl
 
 ## Run
 
-Open `index.html` in a modern browser.
+Open https://mariomarroquin3.github.io/transmission_simulator/ or open `index.html` in a modern browser.
+
+## Two operators
+
+1. Both people open the page.
+2. One selects **Switcher** and the other **Cámaras** under **Mi puesto**.
+3. Both type the same six-character room code and press **Conectar**. After connecting, the page address includes the code and can be shared.
+
+Live state is relayed through Supabase Realtime and is not stored. Anyone who knows a room code can join that room. The page loads `supabase-js` from jsDelivr only when connecting.
 
 ## Features
 
@@ -28,7 +36,7 @@ Open `index.html` in a modern browser.
 
 ## Limitations
 
-- The two-operator mode (one person on the switcher, one on cameras) needs a host that provides a live room service. It does not work when the file is opened directly or served as a static page.
+- The two-operator mode needs an internet connection.
 - PC 1 and PC 2 are placeholder signals.
 - The stage and people are simple illustrations.
 - Custom presets are saved in the browser's local storage.
