@@ -9,7 +9,6 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif;padding:10px;max-width:1200px;margin:auto}
 h1{font-size:17px;margin:0}.bar,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.bar{justify-content:space-between;margin-bottom:8px}
 button,select{background:#2b2f37;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font:inherit;cursor:pointer}
-#rooms[hidden]{display:none}
 #code{background:#2b2f37;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit;text-transform:uppercase}
 button:disabled{opacity:.3;cursor:default}button.on{background:var(--amb);color:#111;border-color:var(--amb)}
 button.pgm.on{background:var(--red);color:#fff;border-color:var(--red)}button.pvw.on{background:var(--grn);color:#fff;border-color:var(--grn)}
@@ -38,10 +37,13 @@ button.num.pgm.on{background:#e6392f;color:#fff;box-shadow:0 0 18px #e6392f}butt
 .tbar input{writing-mode:vertical-lr;direction:rtl;width:34px;height:140px;accent-color:#f2a71b}
 body[data-role=sw] .ctl>.panel:first-child{display:none}body[data-role=sw] .ctl{grid-template-columns:1fr}
 body[data-role=sw] #presets,body[data-role=sw] #mCall,body[data-role=sw] #mStore,body[data-role=sw] #reset,body[data-role=sw] .ctl h2:first-child{display:none}
-body[data-role=cam] .sw,body[data-role=cam] #scene,body[data-role=cam] #prog,body[data-role=cam] #free,body[data-role=cam] #practice,body[data-role=cam] #change{display:none}
+body[data-role=cam] .sw,body[data-role=cam] #scene,body[data-role=cam] #prog,body[data-role=cam] #trans,body[data-role=cam] #free,body[data-role=cam] #practice,body[data-role=cam] #change{display:none}
 body[data-role=screen]{max-width:none}
-body[data-role=screen] :is(.sw,.ctl,#game,#prog,#free,#practice,#change){display:none}
+body[data-role=screen] :is(.sw,.ctl,#game,#prog,#free,#practice,#trans,#change){display:none}
 body.ext :is(.mon,#map,#map+.mut,.ctl h2:nth-of-type(2)){display:none}
+#menu{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:10;padding:24px 12px}#menu[hidden],#mTeam[hidden],#mSolo[hidden],#rooms[hidden]{display:none}
+.box{max-width:640px;margin:auto}#menu h1{font-size:24px}#menu h2{font-size:13px;color:var(--mut);margin:20px 0 8px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.opts button{text-align:left;padding:14px}.opts b{display:block;font-size:16px}
 #order{font-size:16px;font-weight:700;margin:6px 0}.mut{color:var(--mut);font-size:12px}
 </style>
 </head>
@@ -49,14 +51,31 @@ body.ext :is(.mon,#map,#map+.mut,.ctl h2:nth-of-type(2)){display:none}
 <div class="bar">
   <h1>Simulador de cámaras</h1>
   <div class="row">
-    <label>Mi puesto <select id="role"><option value="all">Los dos controles (1 persona)</option><option value="sw">Switcher</option><option value="cam">Cámaras</option><option value="screen">Pantalla (solo imágenes)</option></select></label>
-    <span id="rooms" class="row" hidden><input id="code" maxlength="6" size="8" placeholder="Código" aria-label="Código de sala"><button id="join">Conectar</button></span>
+    <button id="openMenu">☰ Menú</button>
     <span id="link" class="mut"></span>
     <label id="prog">Programa <select id="scene"><option value="discurso">Discurso</option><option value="entrevista">Entrevista</option><option value="atalaya">La Atalaya</option><option value="escena">Monólogos y escenificaciones</option></select></label>
-    <button id="free" class="on">Modo libre</button><button id="practice">Modo simulación</button>
+    <button id="free" class="on">Modo libre</button><button id="practice">Modo simulación</button><button id="trans">Transiciones</button>
     <button id="change">Cambio de orador</button><label><input type="checkbox" id="guide"> Guía de encuadre</label>
   </div>
 </div>
+<div id="menu" role="dialog" aria-label="Menú"><div class="box">
+  <h1>Simulador de cámaras</h1>
+  <h2>¿Cómo vas a practicar?</h2>
+  <div class="opts"><button id="tSolo" class="on"><b>Solo</b>Manejas switcher y cámaras</button><button id="tTeam"><b>En equipo</b>Cada quien en su dispositivo</button></div>
+  <div id="mSolo">
+    <h2>Programa (para modo libre y simulación)</h2>
+    <select id="mProg"><option value="discurso">Discurso</option><option value="entrevista">Entrevista</option><option value="atalaya">La Atalaya</option><option value="escena">Monólogos y escenificaciones</option></select>
+    <h2>¿Qué quieres practicar?</h2>
+    <div class="opts"><button data-start="free"><b>Modo libre</b>Mueve las cámaras sin órdenes</button><button data-start="sim"><b>Simulación</b>El director da órdenes y califica</button><button data-start="trans"><b>Transiciones</b>Recorre el programa de una parte a otra</button></div>
+  </div>
+  <div id="mTeam" hidden>
+    <h2>Mi puesto</h2>
+    <select id="role"><option value="sw">Switcher</option><option value="cam">Cámaras</option><option value="screen">Pantalla (solo imágenes)</option></select>
+    <div id="rooms"><h2>Código de sala (el mismo para todos)</h2><input id="code" maxlength="6" size="8" placeholder="Código" aria-label="Código de sala"></div>
+    <p class="mut">El modo y el programa los elige quien está en Switcher, una vez dentro.</p>
+    <button id="join" class="on">Entrar</button>
+  </div>
+</div></div>
 <div class="panel" id="game" hidden><div id="order"></div><div id="coach"></div><div class="mut" id="score"></div></div>
 <div class="mon">
   <figure><figcaption id="capP">PREVIEW</figcaption><canvas id="pvw" width="640" height="360"></canvas></figure>
@@ -103,7 +122,8 @@ let presets=defaults();
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s[0].length===4&&s[1].length===8)presets=s}catch(e){}
 const cams=[{...presets[0][0],move:null,last:'CALL 1'},{...presets[1][0],move:null,last:'CALL 1'}];
 let sel=1,pgm=0,pvw=1,store=false,fade=null,msg='',tb=0,ftb=0,black=false;
-let com={L:1,R:2},ora={dx:0,dy:0},walk=null,suit=0;
+let com={L:1,R:2},ora={dx:0,dy:0},walk=null,suit=0,enter=null;
+function come(g,dir,drawPeople){g.save();if(enter)g.translate(dir*(1-enter.t)*420,0);drawPeople();g.restore()}
 const SUITS=['#23242b','#2f3e5c','#4b3a2f'];
 function speaker(g){
   if(walk){person(g,800+230*walk.t,SUITS[suit]);person(g,250+550*walk.t,SUITS[(suit+1)%3],{hair:'#5b3a1e'})}
@@ -152,11 +172,11 @@ function world(g){
   for(let r=0;r<2;r++)for(let x=50+r*45;x<W;x+=110){g.fillStyle=['#2d2a33','#7a6a75','#e8e4de','#3e5b73'][(x/110|0)%4];g.beginPath();g.roundRect(x-34,770+r*75,68,60,12);g.fill();g.fillStyle='#241a16';g.beginPath();g.arc(x,752+r*75,20,0,7);g.fill();R('#c9c9c4',x-40,815+r*75,80,50)}
   micStand(g,215);micStand(g,1140);
   if(s==='discurso'){speaker(g);person(g,380,'#4a4a52',{tie:'#2c6e63',hair:'#777'});lectern(g,380)}
-  if(s==='entrevista'){speaker(g);person(g,923,'#4a4a52',{hair:'#777'});person(g,1008,'#6a3f5f',{hair:'#5b3a1e'});micStand(g,966)}
-  if(s==='atalaya'){speaker(g);if(com.L)commenter(g,560,com.L>1);if(com.R)commenter(g,1090,com.R>1)}
-  if(s==='escena'){person(g,905,'#5c3b2f',{hair:'#b08d57'});
+  if(s==='entrevista'){speaker(g);micStand(g,966);come(g,1,()=>{person(g,923,'#4a4a52',{hair:'#777'});person(g,1008,'#6a3f5f',{hair:'#5b3a1e'})})}
+  if(s==='atalaya'){speaker(g);if(com.L)come(g,-1,()=>commenter(g,560,com.L>1));if(com.R)come(g,1,()=>commenter(g,1090,com.R>1))}
+  if(s==='escena'){speaker(g);
     g.fillStyle='#7d4b5e';g.beginPath();g.roundRect(975,505,205,80,18);g.fill();
-    person(g,1035,'#2f5c58',{sit:1,nochair:1,hair:'#777'});person(g,1120,'#2f3e5c',{sit:1,nochair:1});
+    come(g,1,()=>{person(g,905,'#5c3b2f',{hair:'#b08d57'});person(g,1035,'#2f5c58',{sit:1,nochair:1,hair:'#777'});person(g,1120,'#2f3e5c',{sit:1,nochair:1})});
     g.fillStyle='#915a6e';g.fillRect(975,578,205,30);g.beginPath();g.roundRect(962,545,26,72,10);g.roundRect(1167,545,26,72,10);g.fill()}
 }
 function person_screen(g){g.fillStyle='#23242b';g.beginPath();g.roundRect(1330,385,90,90,18);g.fill();g.fillStyle='#c98f65';g.beginPath();g.arc(1375,355,30,0,7);g.fill()}
@@ -199,6 +219,16 @@ const ORDERS=[['discurso',0,0,'CAM 1 al aire: plano medio del orador'],['discurs
  ['entrevista',1,2,'CAM 2 al aire: la entrevista'],['entrevista',0,0,'Vuelve al orador (CAM 1)'],
  ['escena',1,3,'CAM 2 al aire: escenificación 1'],['escena',1,4,'CAM 2 al aire: escenificación 2']];
 let game=null;
+const SCRIPT=[['discurso',1,0,'Empieza el programa: CAM 2 al aire con el presidente'],
+ ['discurso',0,0,'Pasa al discurso: CAM 1 al aire, plano medio del orador'],
+ ['escena',1,3,'Viene una escenificación: prepara CAM 2 mientras entran y sácala al aire',{enter:true}],
+ ['escena',0,0,'Termina la escenificación: vuelve al orador (CAM 1)'],
+ ['entrevista',1,2,'Viene una entrevista: prepara CAM 2 y sácala al aire',{enter:true}],
+ ['entrevista',0,0,'Termina la entrevista: vuelve al orador (CAM 1)'],
+ ['atalaya',1,6,'La Atalaya, comentario a la izquierda: CAM 2 al aire',{enter:true,com:{L:1}}],
+ ['atalaya',0,0,'Vuelve al orador (CAM 1)'],
+ ['atalaya',1,7,'Comentario a la derecha, en pareja: CAM 2 al aire',{enter:true,com:{R:2}}],
+ ['atalaya',0,0,'Vuelve al orador (CAM 1)']];
 const std=defaults();
 const isOra=o=>o[1]===0&&o[2]===0;
 function target(o){const p=std[o[1]][o[2]];return isOra(o)?{x:p.x+ora.dx,y:p.y+ora.dy,w:p.w}:p}
@@ -217,12 +247,14 @@ function comment(){
 }
 function next(){
   const s=$('scene').value;let o;
-  if(walk)o=['discurso',0,0,'Cuando el nuevo orador llegue al atril: corte a CAM 1, plano medio'];
+  let step='';
+  if(game.script){const k=game.i++%game.script.length;o=game.script[k];const x=o[4]||{};$('scene').value=o[0];if(x.com)com=x.com;enter=x.enter?{t:0}:null;step=`(${k+1}/${game.script.length}) `}
+  else if(walk)o=['discurso',0,0,'Cuando el nuevo orador llegue al atril: corte a CAM 1, plano medio'];
   else if(s==='atalaya')o=comment();
   else{const list=ORDERS.filter(v=>v[0]===s);do{o=list[Math.random()*list.length|0]}while(list.length>1&&(o===game.o||(o[1]===pgm&&!framing(cams[pgm],target(o)))))}
   // The speaker never stands exactly where the preset expects: fine-tune in preview.
   if(isOra(o)&&!walk&&pgm!==0)ora={dx:Math.round(Math.random()*90-45),dy:Math.round(Math.random()*36-18)};
-  game.o=o;game.t=performance.now();game.dirty=false;game.bad=false;game.taken=false;$('order').textContent='Director: '+o[3];
+  game.o=o;game.t=performance.now();game.dirty=false;game.bad=false;game.taken=false;$('order').textContent='Director: '+step+o[3];
 }
 function moved(i){if(game&&i===pgm&&!game.dirty){game.dirty=true;game.air++;score('Ojo: nunca reencuadres la cámara que está al aire. ')}}
 function score(extra=''){$('score').textContent=extra+`Aciertos: ${game.ok} · Movimientos al aire: ${game.air} · Tomas mal encuadradas al aire: ${game.wrong}`+(game.last?` · Último: ${game.last} s`:'')}
@@ -232,6 +264,7 @@ function judge(now){
   if(walk&&isOra(o))return say('Espera: el nuevo orador va camino al atril.');
   const err=framing(cams[n],target(o)),still=!cams[n].move&&!(n===sel&&(held.size||joy.x||joy.y||(role==='sw'&&remoteBusy)));
   if(pgm===n&&!fade&&!tb&&!black){
+    if(enter)return say('Todavía están entrando…');
     if(!still)return;
     if(!game.taken)return say(`CAM ${n+1} ya está al aire: saca otra cámara antes de cambiar su toma.`);
     if(!err){game.ok++;game.last=((now-game.t)/1000).toFixed(1);if(o[2]===1&&n===1)startWalk();next();score('¡Bien! ');return}
@@ -240,12 +273,14 @@ function judge(now){
   }
   say(pvw===n?(err?'Preview: '+err+'.':'Preview bien encuadrado: haz el corte.'):`Pon CAM ${n+1} en preview.`);
 }
-function setMode(sim){
-  game=sim?{ok:0,air:0,wrong:0}:null;$('game').hidden=!sim;$('free').classList.toggle('on',!sim);$('practice').classList.toggle('on',sim);
-  ora={dx:0,dy:0};walk=null;
-  if(sim){next();score('Prepara la toma en preview y luego sácala al aire. ')}
+function setMode(kind){
+  game=kind==='free'?null:{ok:0,air:0,wrong:0,i:0,script:kind==='trans'?SCRIPT:null};
+  $('game').hidden=!game;for(const[id,k]of[['free','free'],['practice','sim'],['trans','trans']])$(id).classList.toggle('on',k===kind);
+  $('scene').disabled=$('change').disabled=kind==='trans';ora={dx:0,dy:0};walk=null;enter=null;
+  if(kind==='trans'){fade=null;pgm=0;pvw=1;com={L:1,R:2};$('scene').value='discurso';Object.assign(cams[0],presets[0][0],{move:null});ui()}
+  if(game){next();score('Prepara la toma en preview y luego sácala al aire. ')}
 }
-$('practice').onclick=()=>setMode(true);$('free').onclick=()=>setMode(false);
+$('practice').onclick=()=>setMode('sim');$('free').onclick=()=>setMode('free');$('trans').onclick=()=>setMode('trans');
 $('change').onclick=()=>{startWalk();if(game)next()};
 
 /* ---------- controls ---------- */
@@ -261,7 +296,7 @@ T.oninput=()=>{if(tbDone||fade||pgm===pvw)return rest();tb=T.value/100;if(tb>=.9
 T.onchange=T.onpointerup=T.onpointercancel=()=>{rest();tbDone=false};
 $('mCall').onclick=()=>mode(false);$('mStore').onclick=()=>mode(true);
 $('reset').onclick=()=>{presets=defaults();try{localStorage.removeItem(KEY)}catch(e){}msg='Presets originales';ui()};
-$('scene').onchange=()=>{msg='';com={L:1,R:2};walk=null;ora={dx:0,dy:0};if(game){game.o=null;next()}};
+$('scene').onchange=()=>{msg='';com={L:1,R:2};walk=null;enter=null;ora={dx:0,dy:0};if(game){game.o=null;next()}};
 for(const[id,k]of[['zin','+'],['zout','-']]){const b=$(id);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);held.add(k)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>held.delete(k)}
 const J=$('joy');
 function drag(e){const r=J.getBoundingClientRect();let x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1;const m=Math.max(1,Math.hypot(x,y));joy={x:x/m,y:y/m};knob()}
@@ -271,7 +306,7 @@ J.onpointerup=J.onpointercancel=()=>{joy={x:0,y:0};knob()};
 // Shift changes the character of the zoom keys between keydown and keyup.
 const keyName=k=>k==='='?'+':k==='_'?'-':k;
 addEventListener('keydown',e=>{
-  if(e.target.matches('select,input')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(!$('menu').hidden||e.target.matches('select,input')||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=keyName(e.key);
   if(role==='screen'||(role==='cam'&&(k===' '||k==='Enter')))return;
   if(role==='sw'&&k!==' '&&k!=='Enter')return;
@@ -294,7 +329,7 @@ function publish(){
   if(!room||role==='all')return;
   const st=role==='screen'?null:role==='cam'
     ?{cams:cams.map(c=>({x:Math.round(c.x),y:Math.round(c.y),w:Math.round(c.w),last:c.last,move:c.move?1:0})),sel,acts,busy:!!(held.size||joy.x||joy.y)}
-    :{pgm,pvw,tb,fade,black,scene:$('scene').value,com,ora,walk,suit,game:game?[$('order').textContent,$('coach').textContent,$('score').textContent]:null};
+    :{pgm,pvw,tb,fade,black,scene:$('scene').value,com,ora,walk,suit,enter,game:game?[$('order').textContent,$('coach').textContent,$('score').textContent]:null};
   room.presence({role,st}).catch(()=>{});
 }
 function receive(){
@@ -316,7 +351,7 @@ function receive(){
     }else{
       const changed=pgm!==v.pgm||pvw!==v.pvw;
       pgm=v.pgm&3;pvw=v.pvw&3;tb=num(v.tb,0);fade=v.fade?{from:v.fade.from&3,t:num(v.fade.t,0)}:null;black=!!v.black;com={L:num(v.com.L,0),R:num(v.com.R,0)};
-      ora={dx:num(v.ora.dx,0),dy:num(v.ora.dy,0)};walk=v.walk?{t:num(v.walk.t,0)}:null;suit=Math.abs(v.suit|0)%3;$('scene').value=v.scene;
+      ora={dx:num(v.ora.dx,0),dy:num(v.ora.dy,0)};walk=v.walk?{t:num(v.walk.t,0)}:null;suit=Math.abs(v.suit|0)%3;enter=v.enter?{t:num(v.enter.t,0)}:null;$('scene').value=v.scene;
       $('game').hidden=!v.game;if(v.game)['order','coach','score'].forEach((id,i)=>{if($(id).textContent!==v.game[i])$(id).textContent=v.game[i]});
       if(changed)ui();
     }
@@ -324,12 +359,12 @@ function receive(){
   }
 }
 function setRole(r){
-  if(game)setMode(false);
+  if(game)setMode('free');
+  if(r==='all'&&room&&!hosted){room.leave();room=null}
   role=r;document.body.dataset.role=r;document.body.classList.remove('ext');for(const id of['pvw','pgm']){$(id).width=r==='screen'?1280:640;$(id).height=r==='screen'?720:360}seen=null;$('game').hidden=true;$('link').textContent='';
     if(r==='all'&&room)room.presence({role:null,st:null}).catch(()=>{});
   cams.forEach(c=>c.move=null);showRooms();ui();
 }
-$('role').onchange=e=>{setRole(e.target.value);e.target.blur()};
 
 /* ---------- online rooms ---------- */
 // Uses the host's live room if there is one; otherwise a Supabase Realtime channel named after the room code.
@@ -360,18 +395,25 @@ async function connect(){
   const code=$('code').value.trim().toUpperCase();
   if(!/^[A-Z0-9]{6}$/.test(code)){$('link').textContent='El código tiene 6 letras o números.';return}
   if(joining)return;joining=true;
-  try{if(room)await room.leave();room=null;$('code').value=code;room=await openRoom(code);history.replaceState(null,'','#'+code)}
+  try{if(room&&!hosted)await room.leave();room=null;$('code').value=code;room=await openRoom(code);history.replaceState(null,'','#'+code)}
   catch(e){$('link').textContent='No se pudo conectar. Revisa tu internet.'}
   joining=false;
 }
-$('join').onclick=connect;
-$('code').onkeydown=e=>{if(e.key==='Enter')connect()};
+function team(on){$('mTeam').hidden=!on;$('mSolo').hidden=on;$('tTeam').classList.toggle('on',on);$('tSolo').classList.toggle('on',!on)}
+$('tSolo').onclick=()=>team(false);$('tTeam').onclick=()=>team(true);
+$('openMenu').onclick=()=>{$('menu').hidden=false;held.clear()};
+for(const b of document.querySelectorAll('[data-start]'))b.onclick=()=>{
+  setRole('all');$('scene').disabled=false;$('scene').value=$('mProg').value;$('scene').onchange();setMode(b.dataset.start);$('menu').hidden=true};
+$('join').onclick=()=>{
+  if(!hosted&&!/^[A-Z0-9]{6}$/.test($('code').value.trim().toUpperCase())){$('code').focus();return}
+  setRole($('role').value);$('menu').hidden=true;if(!hosted)connect()};
+$('code').onkeydown=e=>{if(e.key==='Enter')$('join').click()};
 function showRooms(){
-  $('rooms').hidden=hosted||role==='all';
-  if(!hosted&&role!=='all'&&!room){if(!$('code').value)$('code').value=newCode();$('link').textContent='Usen el mismo código y pulsen Conectar.'}
+  $('rooms').hidden=hosted;
+  if(!hosted&&!$('code').value)$('code').value=newCode();
 }
 (async()=>{try{const r=await window.claude?.use('room');if(r){room=r;hosted=true}}catch(e){}showRooms()})();
-const invited=location.hash.slice(1).toUpperCase();if(/^[A-Z0-9]{6}$/.test(invited))$('code').value=invited;
+const invited=location.hash.slice(1).toUpperCase();if(/^[A-Z0-9]{6}$/.test(invited)){$('code').value=invited;team(true)}
 
 /* ---------- loop ---------- */
 const cv={pvw:$('pvw'),pgm:$('pgm'),map:$('map')},g={};for(const k in cv)g[k]=cv[k].getContext('2d');
@@ -389,6 +431,7 @@ function step(dt){
   if(role==='cam'||role==='screen')return;
   if(fade&&(fade.t+=dt)>=1)fade=null;
   if(walk&&(walk.t+=dt/8)>=1){walk=null;suit=(suit+1)%3}
+  if(enter&&(enter.t+=dt/5)>=1)enter=null;
 }
 function frame(now){
   receive();step(Math.min(.05,(now-prev)/1000));prev=now;
