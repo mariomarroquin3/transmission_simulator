@@ -9,6 +9,8 @@
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif;padding:10px;max-width:1200px;margin:auto}
 h1{font-size:17px;margin:0}.bar,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.bar{justify-content:space-between;margin-bottom:8px}
 button,select{background:#2b2f37;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font:inherit;cursor:pointer}
+#rooms[hidden]{display:none}
+#code{background:#2b2f37;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:8px;font:inherit;text-transform:uppercase}
 button:disabled{opacity:.3;cursor:default}button.on{background:var(--amb);color:#111;border-color:var(--amb)}
 button.pgm.on{background:var(--red);color:#fff;border-color:var(--red)}button.pvw.on{background:var(--grn);color:#fff;border-color:var(--grn)}
 .mon{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:700px){.mon,.ctl{grid-template-columns:1fr!important}}
@@ -45,6 +47,7 @@ body[data-role=cam] .sw,body[data-role=cam] #scene,body[data-role=cam] #prog,bod
   <h1>Simulador de cámaras</h1>
   <div class="row">
     <label>Mi puesto <select id="role"><option value="all">Los dos controles (1 persona)</option><option value="sw">Switcher</option><option value="cam">Cámaras</option></select></label>
+    <span id="rooms" class="row" hidden><input id="code" maxlength="6" size="8" placeholder="Código" aria-label="Código de sala"><button id="join">Conectar</button></span>
     <span id="link" class="mut"></span>
     <label id="prog">Programa <select id="scene"><option value="discurso">Discurso</option><option value="entrevista">Entrevista</option><option value="atalaya">La Atalaya</option><option value="escena">Monólogos y escenificaciones</option></select></label>
     <button id="free" class="on">Modo libre</button><button id="practice">Modo simulación</button>
@@ -282,6 +285,7 @@ addEventListener('blur',()=>held.clear());
 
 /* ---------- two operators ---------- */
 // Each operator publishes only its own state: switcher sends scene and mix; cameras send framing.
+const num=(v,d)=>Number.isFinite(+v)?+v:d;
 let role='all',room=null,peer=null,acts=[0,0],seen=null,remoteBusy=false,txt=null;
 function publish(){
   if(!room||role==='all')return;
@@ -291,7 +295,7 @@ function publish(){
   room.presence({role,st}).catch(()=>{});
 }
 function receive(){
-  if(!room){return}
+  if(!room||role==='all'){if(role==='all')$('link').textContent='';return}
   const others=room.peers().filter(q=>!q.sameTab&&q.presence.role),want=role==='sw'?'cam':'sw';
   peer=others.find(q=>q.presence.role===want)||null;
   $('link').textContent=role==='all'?'':peer?'● Conectado con '+(want==='sw'?'Switcher':'Cámaras'):others.some(q=>q.presence.role===role)?'Los dos eligieron el mismo puesto':'Esperando a la otra persona…';
@@ -300,11 +304,13 @@ function receive(){
   const v=peer&&peer.presence.st;if(!v||role==='all')return;
   try{
     if(want==='cam'){
-      v.cams.forEach((c,i)=>Object.assign(cams[i],{x:+c.x,y:+c.y,w:+c.w,last:String(c.last),move:c.move?{remote:1}:null}));fit(cams[0]);fit(cams[1]);
+      cams.forEach((m,i)=>{const c=v.cams[i];for(const a of['x','y','w'])m[a]+=(num(c[a],m[a])-m[a])*.35; // smooth out network steps
+        m.last=String(c.last);m.move=c.move?{remote:1}:null;fit(m)});
       if(seen)v.acts.forEach((n,i)=>{if(n>seen[i])moved(i)});seen=v.acts.slice();remoteBusy=v.busy;sel=v.sel?1:0;
     }else{
       const changed=pgm!==v.pgm||pvw!==v.pvw;
-      pgm=v.pgm&3;pvw=v.pvw&3;tb=+v.tb;fade=v.fade;black=!!v.black;com=v.com;ora=v.ora;walk=v.walk;suit=v.suit%3;$('scene').value=v.scene;
+      pgm=v.pgm&3;pvw=v.pvw&3;tb=num(v.tb,0);fade=v.fade?{from:v.fade.from&3,t:num(v.fade.t,0)}:null;black=!!v.black;com={L:num(v.com.L,0),R:num(v.com.R,0)};
+      ora={dx:num(v.ora.dx,0),dy:num(v.ora.dy,0)};walk=v.walk?{t:num(v.walk.t,0)}:null;suit=Math.abs(v.suit|0)%3;$('scene').value=v.scene;
       $('game').hidden=!v.game;if(v.game)['order','coach','score'].forEach((id,i)=>{if($(id).textContent!==v.game[i])$(id).textContent=v.game[i]});
       if(changed)ui();
     }
@@ -313,12 +319,52 @@ function receive(){
 function setRole(r){
   if(game)setMode(false);
   role=r;document.body.dataset.role=r;seen=null;$('game').hidden=true;$('link').textContent='';
-  if(r!=='all'&&!room)$('link').textContent='La conexión entre dos personas no está disponible al abrir el archivo.';
-  if(r==='all'&&room)room.presence({role:null,st:null}).catch(()=>{});
-  cams.forEach(c=>c.move=null);ui();
+    if(r==='all'&&room)room.presence({role:null,st:null}).catch(()=>{});
+  cams.forEach(c=>c.move=null);showRooms();ui();
 }
 $('role').onchange=e=>{setRole(e.target.value);e.target.blur()};
-(async()=>{try{room=await window.claude?.use('room')}catch(e){}if(room&&role!=='all')$('link').textContent=''})();
+
+/* ---------- online rooms ---------- */
+// Uses the host's live room if there is one; otherwise a Supabase Realtime channel named after the room code.
+// The publishable key is meant to be public. Nothing is stored: messages are only relayed.
+const SUPABASE_URL='https://mzrlqoeucswqpmomyilv.supabase.co',SUPABASE_KEY='sb_publishable_1vEymJBJE64kO7S8wNqmRA_p9H4jiII';
+const SUPABASE_JS='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js';
+let client=null;
+const loadScript=src=>new Promise((ok,ko)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=()=>{t.remove();ko()};document.head.append(t)});
+async function openRoom(code){
+  if(!window.supabase)await loadScript(SUPABASE_JS);
+  client=client||window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+  const id=Math.random().toString(36).slice(2),others=new Map();
+  const ch=client.channel('sim:'+code,{config:{presence:{key:id}}});
+  let mine=null,sent='',at=0,ready=false;
+  const send=()=>{if(!ready||!mine)return;sent=JSON.stringify(mine);at=Date.now();ch.send({type:'broadcast',event:'state',payload:{id,...mine}})};
+  ch.on('broadcast',{event:'state'},({payload:p})=>{if(p&&p.id)others.set(p.id,{sameTab:false,presence:p})});
+  ch.on('presence',{event:'leave'},({key})=>others.delete(key));
+  ch.on('presence',{event:'join'},({key})=>{if(key!==id)send()});
+  ch.subscribe(status=>{ready=status==='SUBSCRIBED';if(ready){ch.track({});send()}});
+  return{peers:()=>[...others.values()],
+    // At most ten messages a second, only when something changed, plus a heartbeat.
+    presence:patch=>{mine=patch;const wait=Date.now()-at;if(wait>=100&&(wait>2000||JSON.stringify(patch)!==sent))send();return Promise.resolve()},
+    leave:()=>client.removeChannel(ch)};
+}
+const newCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
+let hosted=false,joining=false;
+async function connect(){
+  const code=$('code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(code)){$('link').textContent='El código tiene 6 letras o números.';return}
+  if(joining)return;joining=true;
+  try{if(room)await room.leave();room=null;$('code').value=code;room=await openRoom(code);history.replaceState(null,'','#'+code)}
+  catch(e){$('link').textContent='No se pudo conectar. Revisa tu internet.'}
+  joining=false;
+}
+$('join').onclick=connect;
+$('code').onkeydown=e=>{if(e.key==='Enter')connect()};
+function showRooms(){
+  $('rooms').hidden=hosted||role==='all';
+  if(!hosted&&role!=='all'&&!room){if(!$('code').value)$('code').value=newCode();$('link').textContent='Usen el mismo código y pulsen Conectar.'}
+}
+(async()=>{try{const r=await window.claude?.use('room');if(r){room=r;hosted=true}}catch(e){}showRooms()})();
+const invited=location.hash.slice(1).toUpperCase();if(/^[A-Z0-9]{6}$/.test(invited))$('code').value=invited;
 
 /* ---------- loop ---------- */
 const cv={pvw:$('pvw'),pgm:$('pgm'),map:$('map')},g={};for(const k in cv)g[k]=cv[k].getContext('2d');
