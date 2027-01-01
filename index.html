@@ -250,8 +250,9 @@ document.querySelectorAll('[data-pvw]').forEach(b=>b.onclick=()=>setBus('pvw',+b
 $('cut').onclick=()=>take(false);$('auto').onclick=()=>take(true);
 $('ftb').onclick=()=>{black=!black;$('ftb').classList.toggle('on',black)};
 const T=$('tbar'),rest=()=>{tb=0;T.value=0};
-T.oninput=()=>{if(fade||pgm===pvw)return rest();tb=T.value/100;if(tb>=.97){rest();take(false);msg='T-BAR'}};
-T.onchange=T.onpointerup=T.onpointercancel=rest;
+let tbDone=false; // a completed drag is ignored until the handle is released
+T.oninput=()=>{if(tbDone||fade||pgm===pvw)return rest();tb=T.value/100;if(tb>=.97){tbDone=true;rest();take(false);msg='T-BAR'}};
+T.onchange=T.onpointerup=T.onpointercancel=()=>{rest();tbDone=false};
 $('mCall').onclick=()=>mode(false);$('mStore').onclick=()=>mode(true);
 $('reset').onclick=()=>{presets=defaults();try{localStorage.removeItem(KEY)}catch(e){}msg='Presets originales';ui()};
 $('scene').onchange=()=>{msg='';com={L:1,R:2};walk=null;ora={dx:0,dy:0};if(game){game.o=null;next()}};
@@ -261,12 +262,14 @@ function drag(e){const r=J.getBoundingClientRect();let x=(e.clientX-r.left)/r.wi
 const knob=()=>{$('knob').style.transform=`translate(${joy.x*40}px,${joy.y*40}px)`};
 J.onpointerdown=e=>{J.setPointerCapture(e.pointerId);drag(e)};J.onpointermove=e=>{if(J.hasPointerCapture(e.pointerId))drag(e)};
 J.onpointerup=J.onpointercancel=()=>{joy={x:0,y:0};knob()};
+// Shift changes the character of the zoom keys between keydown and keyup.
+const keyName=k=>k==='='?'+':k==='_'?'-':k;
 addEventListener('keydown',e=>{
   if(e.target.matches('select,input')||e.ctrlKey||e.metaKey||e.altKey)return;
-  const k=e.key;
+  const k=keyName(e.key);
   if(role==='cam'&&(k===' '||k==='Enter'))return;
   if(role==='sw'&&k!==' '&&k!=='Enter')return;
-  if(k.startsWith('Arrow')||k==='+'||k==='-'||k==='='){held.add(k==='='?'+':k)}
+  if(k.startsWith('Arrow')||k==='+'||k==='-'){held.add(k)}
   else if(k===' ')take(false);else if(k==='Enter')take(true);
   else if(k>='1'&&k<='8'){if(!e.repeat)call(+k-1)}
   else if(k.toLowerCase()==='c'){sel=1-sel;ui()}
@@ -274,7 +277,7 @@ addEventListener('keydown',e=>{
   else return;
   e.preventDefault();
 });
-addEventListener('keyup',e=>held.delete(e.key==='='?'+':e.key));
+addEventListener('keyup',e=>held.delete(keyName(e.key)));
 addEventListener('blur',()=>held.clear());
 
 /* ---------- two operators ---------- */
@@ -292,6 +295,8 @@ function receive(){
   const others=room.peers().filter(q=>!q.sameTab&&q.presence.role),want=role==='sw'?'cam':'sw';
   peer=others.find(q=>q.presence.role===want)||null;
   $('link').textContent=role==='all'?'':peer?'● Conectado con '+(want==='sw'?'Switcher':'Cámaras'):others.some(q=>q.presence.role===role)?'Los dos eligieron el mismo puesto':'Esperando a la otra persona…';
+  // Without the camera operator, drop the moves and counters that came from them.
+  if(!peer&&role==='sw'){cams.forEach(c=>{if(c.move&&c.move.remote)c.move=null});remoteBusy=false;seen=null}
   const v=peer&&peer.presence.st;if(!v||role==='all')return;
   try{
     if(want==='cam'){
