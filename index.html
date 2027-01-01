@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador de cámaras</title>
+<style>
+:root{color-scheme:dark;--bg:#14161a;--panel:#1e2127;--line:#333842;--tx:#e8eaed;--mut:#9aa1ac;--red:#e5484d;--grn:#30a46c;--amb:#f5a524}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px system-ui,sans-serif;padding:10px;max-width:1200px;margin:auto}
+h1{font-size:17px;margin:0}.bar,.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.bar{justify-content:space-between;margin-bottom:8px}
+button,select{background:#2b2f37;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:8px 12px;font:inherit;cursor:pointer}
+button:disabled{opacity:.3;cursor:default}button.on{background:var(--amb);color:#111;border-color:var(--amb)}
+button.pgm.on{background:var(--red);color:#fff;border-color:var(--red)}button.pvw.on{background:var(--grn);color:#fff;border-color:var(--grn)}
+.mon{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:700px){.mon,.ctl{grid-template-columns:1fr!important}}
+figure{margin:0;border:3px solid var(--grn);border-radius:6px;overflow:hidden;background:#000}figure.air{border-color:var(--red)}
+figcaption{padding:3px 8px;font-weight:700;font-size:12px;background:var(--grn)}.air figcaption{background:var(--red)}
+canvas{display:block;width:100%;height:auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px}
+.panel h2{font-size:11px;letter-spacing:.08em;color:var(--mut);margin:0 0 8px;text-transform:uppercase}
+.ctl{display:grid;grid-template-columns:230px 1fr;gap:8px}
+.lcd{background:#0b2b22;color:#7dffc4;font:13px ui-monospace,monospace;padding:8px;border-radius:6px;white-space:pre;overflow:hidden;margin-bottom:8px}
+#joy{width:130px;height:130px;border-radius:50%;background:#101216;border:2px solid var(--line);position:relative;margin:8px auto;touch-action:none;cursor:grab}
+#knob{position:absolute;width:50px;height:50px;border-radius:50%;background:#59606c;left:38px;top:38px;pointer-events:none}
+.zoom{display:flex;gap:6px;justify-content:center}.zoom button{flex:1;touch-action:none;user-select:none}
+input[type=range]{width:100%}
+.presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px}
+.presets button{text-align:left;min-height:58px}.presets b{display:block;font-size:12px;color:var(--amb)}
+.sw{background:linear-gradient(180deg,#35383d,#2a2d31 10%,#202226);border-radius:14px}
+.deck{display:flex;gap:28px;align-items:center;justify-content:center;flex-wrap:wrap}
+.tag{font:800 11px ui-monospace,monospace;width:34px}
+button.num{width:64px;height:64px;border-radius:9px;background:#e9e9e7;color:#43464a;font:700 22px ui-monospace,monospace;box-shadow:0 3px 0 #b9b9b6;padding:0}
+.num small{display:block;font-size:9px}
+button.num.pgm.on{background:#e6392f;color:#fff;box-shadow:0 0 18px #e6392f}button.num.pvw.on{background:#34c85a;color:#08360f;box-shadow:0 0 18px #34c85a}
+.acts{display:flex;flex-direction:column;gap:8px}.act{width:84px;background:#e9e9e7;color:#222;font-weight:800}button.act.on{background:#f2a71b}
+.tbar{display:flex;flex-direction:column;align-items:center;font-size:10px;color:var(--mut);gap:4px}
+.tbar input{writing-mode:vertical-lr;direction:rtl;width:34px;height:140px;accent-color:#f2a71b}
+body[data-role=sw] .ctl>.panel:first-child{display:none}body[data-role=sw] .ctl{grid-template-columns:1fr}
+body[data-role=sw] #presets,body[data-role=sw] #mCall,body[data-role=sw] #mStore,body[data-role=sw] #reset,body[data-role=sw] .ctl h2:first-child{display:none}
+body[data-role=cam] .sw,body[data-role=cam] #scene,body[data-role=cam] #prog,body[data-role=cam] #free,body[data-role=cam] #practice,body[data-role=cam] #change{display:none}
+#order{font-size:16px;font-weight:700;margin:6px 0}.mut{color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>Simulador de cámaras</h1>
+  <div class="row">
+    <label>Mi puesto <select id="role"><option value="all">Los dos controles (1 persona)</option><option value="sw">Switcher</option><option value="cam">Cámaras</option></select></label>
+    <span id="link" class="mut"></span>
+    <label id="prog">Programa <select id="scene"><option value="discurso">Discurso</option><option value="entrevista">Entrevista</option><option value="atalaya">La Atalaya</option><option value="escena">Monólogos y escenificaciones</option></select></label>
+    <button id="free" class="on">Modo libre</button><button id="practice">Modo simulación</button>
+    <button id="change">Cambio de orador</button><label><input type="checkbox" id="guide"> Guía de encuadre</label>
+  </div>
+</div>
+<div class="panel" id="game" hidden><div id="order"></div><div id="coach"></div><div class="mut" id="score"></div></div>
+<div class="mon">
+  <figure><figcaption id="capP">PREVIEW</figcaption><canvas id="pvw" width="640" height="360"></canvas></figure>
+  <figure class="air"><figcaption id="capA">AL AIRE</figcaption><canvas id="pgm" width="640" height="360"></canvas></figure>
+</div>
+<div class="panel sw"><h2>Switcher · AVMatrix HVS0403U</h2>
+  <div class="deck">
+    <div>
+      <div class="row"><span class="tag" style="color:#ff5a4d">PGM</span><button class="num pgm" data-pgm="0">1<small>CAM 1</small></button><button class="num pgm" data-pgm="1">2<small>CAM 2</small></button><button class="num pgm" data-pgm="2">3<small>PC 1</small></button><button class="num pgm" data-pgm="3">4<small>PC 2</small></button></div>
+      <div class="row" style="margin-top:10px"><span class="tag" style="color:#5cf07f">PVW</span><button class="num pvw" data-pvw="0">1<small>CAM 1</small></button><button class="num pvw" data-pvw="1">2<small>CAM 2</small></button><button class="num pvw" data-pvw="2">3<small>PC 1</small></button><button class="num pvw" data-pvw="3">4<small>PC 2</small></button></div>
+    </div>
+    <label class="tbar">T-BAR<input type="range" id="tbar" min="0" max="100" value="0"></label>
+    <div class="acts"><button class="act" id="cut">CUT</button><button class="act" id="auto">AUTO</button><button class="act" id="ftb">FTB</button></div>
+  </div>
+</div>
+<div class="ctl">
+  <div class="panel"><h2>Control de cámara</h2>
+    <div class="lcd" id="lcd"></div>
+    <div class="row" style="justify-content:center"><button data-sel="0">CAM 1</button><button data-sel="1">CAM 2</button></div>
+    <div id="joy" aria-label="Joystick"><div id="knob"></div></div>
+    <div class="zoom"><button id="zout">Zoom −</button><button id="zin">Zoom +</button></div>
+    <label class="mut">Velocidad <input type="range" id="speed" min="1" max="10" value="5"></label>
+  </div>
+  <div class="panel"><h2>Presets</h2>
+    <div class="row" style="margin-bottom:8px"><button id="mCall" class="on">CALL</button><button id="mStore">STORE (guardar)</button><button id="reset">Restaurar originales</button></div>
+    <div class="presets" id="presets"></div>
+    <h2 style="margin-top:12px">Plataforma completa <span style="text-transform:none">(amarillo CAM 1, celeste CAM 2)</span></h2>
+    <canvas id="map" width="800" height="450" style="max-width:480px"></canvas>
+    <div class="mut" style="margin-top:8px">Teclado: C cambia de cámara · 1–8 preset · G guardar/llamar · flechas mover · + y − zoom · espacio CUT · Enter AUTO</div>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const W=1600,H=900,MINW=120,KEY='simcam-presets-v4';
+const P=(x,y,w,name)=>({x,y,w,name});
+const defaults=()=>[[
+ P(800,433,185,'Plano medio (orador)'),P(760,460,1100,'Plano general (oración)'),
+ P(380,433,185,'Plano medio (presidente, emergencia)'),P(800,470,760,'Plano de transición')],[
+ P(380,433,185,'Plano medio (presidente)'),P(620,455,640,'Plano de transición'),
+ P(965,450,300,'Plano medio para entrevistas'),P(1080,490,340,'Monólogos y escenificaciones 1'),
+ P(1030,475,520,'Monólogos y escenificaciones 2'),P(800,450,1600,'Disponible'),
+ P(560,450,260,'Entrevistas (La Atalaya izquierda)'),P(1090,450,260,'Entrevistas (La Atalaya derecha)')]];
+let presets=defaults();
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s[0].length===4&&s[1].length===8)presets=s}catch(e){}
+const cams=[{...presets[0][0],move:null,last:'CALL 1'},{...presets[1][0],move:null,last:'CALL 1'}];
+let sel=1,pgm=0,pvw=1,store=false,fade=null,msg='',tb=0,ftb=0,black=false;
+let com={L:1,R:2},ora={dx:0,dy:0},walk=null,suit=0;
+const SUITS=['#23242b','#2f3e5c','#4b3a2f'];
+function speaker(g){
+  if(walk){person(g,800+230*walk.t,SUITS[suit]);person(g,250+550*walk.t,SUITS[(suit+1)%3],{hair:'#5b3a1e'})}
+  else{g.save();g.translate(ora.dx,ora.dy);person(g,800,SUITS[suit],suit%2?{hair:'#5b3a1e'}:{});g.restore()}
+  lectern(g,800);
+}
+function startWalk(){if(!walk){$('scene').value='discurso';ora={dx:0,dy:0};walk={t:0}}}
+const SRC=['CAM 1','CAM 2','PC 1','PC 2'];
+const fit=c=>{c.w=clamp(c.w,MINW,W);const h=c.w*H/W;c.x=clamp(c.x,c.w/2,W-c.w/2);c.y=clamp(c.y,h/2,H-h/2)};
+cams.forEach(fit);
+
+/* ---------- stage ---------- */
+function person(g,x,suit,o={}){
+  const b=o.sit?45:0, y=620;
+  g.fillStyle='#22252c';
+  if(o.sit&&!o.nochair){g.fillStyle='#6b4a34';g.fillRect(x-32,y-135,64,85);g.fillRect(x-32,y-55,8,55);g.fillRect(x+24,y-55,8,55);g.fillStyle='#22252c';g.fillRect(x-22,y-62,44,18)}
+  g.fillRect(x-17,y-90+b,13,90-b);g.fillRect(x+4,y-90+b,13,90-b);
+  g.fillStyle=suit;g.beginPath();g.roundRect(x-28,y-175+b,56,92,14);g.fill();
+  g.fillRect(x-37,y-165+b,11,70);g.fillRect(x+26,y-165+b,11,70);
+  g.fillStyle='#f2f2f2';g.beginPath();g.moveTo(x-10,y-175+b);g.lineTo(x+10,y-175+b);g.lineTo(x,y-140+b);g.fill();
+  g.fillStyle=o.tie||'#8c2f39';g.fillRect(x-2.5,y-170+b,5,32);
+  g.fillStyle='#c98f65';g.fillRect(x-7,y-184+b,14,11);g.beginPath();g.arc(x,y-200+b,21,0,7);g.fill();
+  g.fillStyle=o.hair||'#2a1d14';g.beginPath();g.arc(x,y-204+b,22,3.14,6.28);g.fill();
+  g.fillStyle='#222';g.fillRect(x-9,y-201+b,4,3);g.fillRect(x+5,y-201+b,4,3);g.fillRect(x-6,y-189+b,12,2);
+}
+function lectern(g,x){g.fillStyle='#a8552f';g.fillRect(x-30,535,60,85);g.fillStyle='#c2693c';g.fillRect(x-42,522,84,14);
+  g.strokeStyle='#111';g.lineWidth=3;g.beginPath();g.moveTo(x+30,522);g.lineTo(x+8,468);g.stroke();g.fillStyle='#111';g.beginPath();g.arc(x+8,466,5,0,7);g.fill()}
+function micStand(g,x){g.strokeStyle='#15171c';g.lineWidth=4;g.beginPath();g.moveTo(x,620);g.lineTo(x,470);g.stroke();g.fillStyle='#15171c';g.fillRect(x-14,616,28,6);g.beginPath();g.arc(x,466,7,0,7);g.fill()}
+function commenter(g,x,pair){
+  if(pair){person(g,x-42,'#6a3f5f',{hair:'#5b3a1e'});person(g,x+42,'#2f3e5c');micStand(g,x)}
+  else{person(g,x,'#2f3e5c');micStand(g,x+30)}
+}
+function world(g){
+  const s=$('scene').value, R=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)};
+  R('#e4d6d6',0,0,W,H);
+  R('#d9d9d4',0,0,W,150);g.strokeStyle='#c2c2bc';g.lineWidth=2;for(let x=0;x<=W;x+=55){g.beginPath();g.moveTo(x,0);g.lineTo(x,150);g.stroke()}for(let y=0;y<150;y+=38){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+  g.fillStyle='#f6f4ef';g.beginPath();g.roundRect(150,215,1060,405,[110,110,0,0]);g.fill();
+  g.fillStyle='#9fd0f2';g.beginPath();g.roundRect(182,245,996,375,[90,90,0,0]);g.fill();
+  R('#c4e4fa',200,300,110,300);R('#c4e4fa',1060,300,100,300);R('#1d3f9e',380,345,660,215);
+  for(let x=430;x<1000;x+=70){g.fillStyle='#eafaff';g.beginPath();g.arc(x,258,6,0,7);g.fill()}
+  R('#b9bcc6',1225,270,300,215);R('#3f8fe0',1235,280,280,195);person_screen(g);
+  for(const x of[30,1535]){R('#3d5f94',x,370,x<100?100:50,70)}
+  for(const x of[420,800,1180]){R('#f3f1ea',x-3,0,6,250);R('#17181c',x-7,200,14,55)}
+  R('#c9a23f',770,262,60,18);g.fillStyle='#c9a23f';g.beginPath();g.arc(766,271,14,0,7);g.arc(834,271,14,0,7);g.fill();
+  R('#8f93a3',90,600,1180,40);R('#6d7183',90,640,1180,35);R('#a9a39b',0,675,W,225);
+  for(let r=0;r<2;r++)for(let x=50+r*45;x<W;x+=110){g.fillStyle=['#2d2a33','#7a6a75','#e8e4de','#3e5b73'][(x/110|0)%4];g.beginPath();g.roundRect(x-34,770+r*75,68,60,12);g.fill();g.fillStyle='#241a16';g.beginPath();g.arc(x,752+r*75,20,0,7);g.fill();R('#c9c9c4',x-40,815+r*75,80,50)}
+  micStand(g,215);micStand(g,1140);
+  if(s==='discurso'){speaker(g);person(g,380,'#4a4a52',{tie:'#2c6e63',hair:'#777'});lectern(g,380)}
+  if(s==='entrevista'){speaker(g);person(g,923,'#4a4a52',{hair:'#777'});person(g,1008,'#6a3f5f',{hair:'#5b3a1e'});micStand(g,966)}
+  if(s==='atalaya'){speaker(g);if(com.L)commenter(g,560,com.L>1);if(com.R)commenter(g,1090,com.R>1)}
+  if(s==='escena'){person(g,905,'#5c3b2f',{hair:'#b08d57'});
+    g.fillStyle='#7d4b5e';g.beginPath();g.roundRect(975,505,205,80,18);g.fill();
+    person(g,1035,'#2f5c58',{sit:1,nochair:1,hair:'#777'});person(g,1120,'#2f3e5c',{sit:1,nochair:1});
+    g.fillStyle='#915a6e';g.fillRect(975,578,205,30);g.beginPath();g.roundRect(962,545,26,72,10);g.roundRect(1167,545,26,72,10);g.fill()}
+}
+function person_screen(g){g.fillStyle='#23242b';g.beginPath();g.roundRect(1330,385,90,90,18);g.fill();g.fillStyle='#c98f65';g.beginPath();g.arc(1375,355,30,0,7);g.fill()}
+function view(g,c,cv){const h=c.w*H/W,k=cv.width/c.w;g.save();g.setTransform(k,0,0,k,-(c.x-c.w/2)*k,-(c.y-h/2)*k);world(g);g.restore()}
+
+/* ---------- actions ---------- */
+function call(n){
+  const c=cams[sel],p=presets[sel][n];if(!p)return;
+  if(store){Object.assign(p,{x:c.x,y:c.y,w:c.w});try{localStorage.setItem(KEY,JSON.stringify(presets))}catch(e){}
+    c.last='STORE '+(n+1);msg='Guardado';mode(false);return}
+  const dist=Math.hypot(p.x-c.x,p.y-c.y)+Math.abs(p.w-c.w);
+  c.move={from:{x:c.x,y:c.y,w:c.w},to:p,t:0,d:.3+dist/(140+ +$('speed').value*110)};
+  c.last='CALL '+(n+1);msg=p.name;acts[sel]++;moved(sel);ui();
+}
+function mode(s){store=s;ui()}
+function take(mix){if(fade||tb||pgm===pvw)return;const a=pgm;pgm=pvw;pvw=a;if(game&&pgm===game.o[1])game.taken=true;if(mix)fade={from:a,t:0};msg=mix?'AUTO':'CUT';ui()}
+function setBus(bus,n){if(fade||tb)return;if(bus==='pgm'){if(game&&n!==pgm&&n===game.o[1])game.taken=true;if(pvw===n)pvw=pgm;pgm=n}else{if(pgm===n)pgm=pvw;pvw=n}ui()}
+const names=()=>presets[sel];
+function ui(){
+  document.querySelectorAll('[data-sel]').forEach(b=>b.classList.toggle('on',+b.dataset.sel===sel));
+  document.querySelectorAll('[data-pgm]').forEach(b=>b.classList.toggle('on',+b.dataset.pgm===pgm));
+  document.querySelectorAll('[data-pvw]').forEach(b=>b.classList.toggle('on',+b.dataset.pvw===pvw));
+  $('mCall').classList.toggle('on',!store);$('mStore').classList.toggle('on',store);
+  $('capA').textContent='AL AIRE · '+SRC[pgm];$('capP').textContent='PREVIEW · '+SRC[pvw];
+  $('presets').replaceChildren(...names().map((p,i)=>{const b=document.createElement('button'),t=document.createElement('b');
+    t.textContent=(store?'Guardar en ':'Call ')+(i+1);b.append(t,p.name);b.onclick=()=>call(i);return b}));
+}
+
+function draw(x,src,c){
+  if(src<2)return view(x,cams[src],c);
+  x.fillStyle=src===2?'#0a3a7a':'#5a0a7a';x.fillRect(0,0,c.width,c.height);
+  x.fillStyle='#fff';x.textAlign='center';x.font='bold 42px system-ui';x.fillText(SRC[src],c.width/2,c.height/2);
+  x.font='18px system-ui';x.fillText('Señal de computadora',c.width/2,c.height/2+36);
+}
+
+/* ---------- practice ---------- */
+const ORDERS=[['discurso',0,0,'CAM 1 al aire: plano medio del orador'],['discurso',1,0,'CAM 2 al aire: plano medio del presidente'],
+ ['discurso',0,1,'CAM 1 al aire: plano general para la oración'],['discurso',0,2,'Emergencia: presidente con CAM 1'],
+ ['discurso',1,1,'Cambio de orador: CAM 2 al aire con el plano de transición'],['discurso',0,3,'CAM 1 al aire: plano de transición'],
+ ['entrevista',1,2,'CAM 2 al aire: la entrevista'],['entrevista',0,0,'Vuelve al orador (CAM 1)'],
+ ['escena',1,3,'CAM 2 al aire: escenificación 1'],['escena',1,4,'CAM 2 al aire: escenificación 2']];
+let game=null;
+const std=defaults();
+const isOra=o=>o[1]===0&&o[2]===0;
+function target(o){const p=std[o[1]][o[2]];return isOra(o)?{x:p.x+ora.dx,y:p.y+ora.dy,w:p.w}:p}
+// Returns what still needs fixing in the framing, or '' if it is fine.
+function framing(c,p){
+  const close=p.w<400,tp=close?.09:.15,tz=close?.15:.2,r=[];
+  if(c.w/p.w-1>tz)r.push('acerca el zoom');else if(1-c.w/p.w>tz)r.push('abre el zoom');
+  if(c.x-p.x>p.w*tp)r.push('mueve a la izquierda');else if(p.x-c.x>p.w*tp)r.push('mueve a la derecha');
+  if(c.y-p.y>p.w*tp*.7)r.push('sube la cámara');else if(p.y-c.y>p.w*tp*.7)r.push('baja la cámara');
+  return r.join(', ');
+}
+function comment(){
+  if(game.o&&game.o[1]===1)return['atalaya',0,0,'Vuelve al orador (CAM 1)'];
+  const left=game.side!=='L',pair=Math.random()<.3?2:1;game.side=left?'L':'R';com=left?{L:pair}:{R:pair};
+  return['atalaya',1,left?6:7,`Comentario a la ${left?'izquierda':'derecha'}${pair>1?' (pareja)':''}: CAM 2 al aire`];
+}
+function next(){
+  const s=$('scene').value;let o;
+  if(walk)o=['discurso',0,0,'Cuando el nuevo orador llegue al atril: corte a CAM 1, plano medio'];
+  else if(s==='atalaya')o=comment();
+  else{const list=ORDERS.filter(v=>v[0]===s);do{o=list[Math.random()*list.length|0]}while(list.length>1&&(o===game.o||(o[1]===pgm&&!framing(cams[pgm],target(o)))))}
+  // The speaker never stands exactly where the preset expects: fine-tune in preview.
+  if(isOra(o)&&!walk&&pgm!==0)ora={dx:Math.round(Math.random()*90-45),dy:Math.round(Math.random()*36-18)};
+  game.o=o;game.t=performance.now();game.dirty=false;game.bad=false;game.taken=false;$('order').textContent='Director: '+o[3];
+}
+function moved(i){if(game&&i===pgm&&!game.dirty){game.dirty=true;game.air++;score('Ojo: nunca reencuadres la cámara que está al aire. ')}}
+function score(extra=''){$('score').textContent=extra+`Aciertos: ${game.ok} · Movimientos al aire: ${game.air} · Tomas mal encuadradas al aire: ${game.wrong}`+(game.last?` · Último: ${game.last} s`:'')}
+function judge(now){
+  const o=game.o,[sc,n]=o,say=t=>{if($('coach').textContent!==t)$('coach').textContent=t};
+  if($('scene').value!==sc)return say('Cambia el programa a la escena de la orden.');
+  if(walk&&isOra(o))return say('Espera: el nuevo orador va camino al atril.');
+  const err=framing(cams[n],target(o)),still=!cams[n].move&&!(n===sel&&(held.size||joy.x||joy.y||(role==='sw'&&remoteBusy)));
+  if(pgm===n&&!fade&&!tb&&!black){
+    if(!still)return;
+    if(!game.taken)return say(`CAM ${n+1} ya está al aire: saca otra cámara antes de cambiar su toma.`);
+    if(!err){game.ok++;game.last=((now-game.t)/1000).toFixed(1);if(o[2]===1&&n===1)startWalk();next();score('¡Bien! ');return}
+    if(!game.bad){game.bad=true;game.wrong++;score('Salió al aire mal encuadrada. ')}
+    return say('Al aire mal encuadrada: sácala del aire antes de corregir.');
+  }
+  say(pvw===n?(err?'Preview: '+err+'.':'Preview bien encuadrado: haz el corte.'):`Pon CAM ${n+1} en preview.`);
+}
+function setMode(sim){
+  game=sim?{ok:0,air:0,wrong:0}:null;$('game').hidden=!sim;$('free').classList.toggle('on',!sim);$('practice').classList.toggle('on',sim);
+  ora={dx:0,dy:0};walk=null;
+  if(sim){next();score('Prepara la toma en preview y luego sácala al aire. ')}
+}
+$('practice').onclick=()=>setMode(true);$('free').onclick=()=>setMode(false);
+$('change').onclick=()=>{startWalk();if(game)next()};
+
+/* ---------- controls ---------- */
+const held=new Set();let joy={x:0,y:0};
+document.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{sel=+b.dataset.sel;msg='';ui()});
+document.querySelectorAll('[data-pgm]').forEach(b=>b.onclick=()=>setBus('pgm',+b.dataset.pgm));
+document.querySelectorAll('[data-pvw]').forEach(b=>b.onclick=()=>setBus('pvw',+b.dataset.pvw));
+$('cut').onclick=()=>take(false);$('auto').onclick=()=>take(true);
+$('ftb').onclick=()=>{black=!black;$('ftb').classList.toggle('on',black)};
+const T=$('tbar'),rest=()=>{tb=0;T.value=0};
+T.oninput=()=>{if(fade||pgm===pvw)return rest();tb=T.value/100;if(tb>=.97){rest();take(false);msg='T-BAR'}};
+T.onchange=T.onpointerup=T.onpointercancel=rest;
+$('mCall').onclick=()=>mode(false);$('mStore').onclick=()=>mode(true);
+$('reset').onclick=()=>{presets=defaults();try{localStorage.removeItem(KEY)}catch(e){}msg='Presets originales';ui()};
+$('scene').onchange=()=>{msg='';com={L:1,R:2};walk=null;ora={dx:0,dy:0};if(game){game.o=null;next()}};
+for(const[id,k]of[['zin','+'],['zout','-']]){const b=$(id);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);held.add(k)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>held.delete(k)}
+const J=$('joy');
+function drag(e){const r=J.getBoundingClientRect();let x=(e.clientX-r.left)/r.width*2-1,y=(e.clientY-r.top)/r.height*2-1;const m=Math.max(1,Math.hypot(x,y));joy={x:x/m,y:y/m};knob()}
+const knob=()=>{$('knob').style.transform=`translate(${joy.x*40}px,${joy.y*40}px)`};
+J.onpointerdown=e=>{J.setPointerCapture(e.pointerId);drag(e)};J.onpointermove=e=>{if(J.hasPointerCapture(e.pointerId))drag(e)};
+J.onpointerup=J.onpointercancel=()=>{joy={x:0,y:0};knob()};
+addEventListener('keydown',e=>{
+  if(e.target.matches('select,input')||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key;
+  if(role==='cam'&&(k===' '||k==='Enter'))return;
+  if(role==='sw'&&k!==' '&&k!=='Enter')return;
+  if(k.startsWith('Arrow')||k==='+'||k==='-'||k==='='){held.add(k==='='?'+':k)}
+  else if(k===' ')take(false);else if(k==='Enter')take(true);
+  else if(k>='1'&&k<='8'){if(!e.repeat)call(+k-1)}
+  else if(k.toLowerCase()==='c'){sel=1-sel;ui()}
+  else if(k.toLowerCase()==='g')mode(!store);
+  else return;
+  e.preventDefault();
+});
+addEventListener('keyup',e=>held.delete(e.key==='='?'+':e.key));
+addEventListener('blur',()=>held.clear());
+
+/* ---------- two operators ---------- */
+// Each operator publishes only its own state: switcher sends scene and mix; cameras send framing.
+let role='all',room=null,peer=null,acts=[0,0],seen=null,remoteBusy=false,txt=null;
+function publish(){
+  if(!room||role==='all')return;
+  const st=role==='cam'
+    ?{cams:cams.map(c=>({x:Math.round(c.x),y:Math.round(c.y),w:Math.round(c.w),last:c.last,move:c.move?1:0})),sel,acts,busy:!!(held.size||joy.x||joy.y)}
+    :{pgm,pvw,tb,fade,black,scene:$('scene').value,com,ora,walk,suit,game:game?[$('order').textContent,$('coach').textContent,$('score').textContent]:null};
+  room.presence({role,st}).catch(()=>{});
+}
+function receive(){
+  if(!room){return}
+  const others=room.peers().filter(q=>!q.sameTab&&q.presence.role),want=role==='sw'?'cam':'sw';
+  peer=others.find(q=>q.presence.role===want)||null;
+  $('link').textContent=role==='all'?'':peer?'● Conectado con '+(want==='sw'?'Switcher':'Cámaras'):others.some(q=>q.presence.role===role)?'Los dos eligieron el mismo puesto':'Esperando a la otra persona…';
+  const v=peer&&peer.presence.st;if(!v||role==='all')return;
+  try{
+    if(want==='cam'){
+      v.cams.forEach((c,i)=>Object.assign(cams[i],{x:+c.x,y:+c.y,w:+c.w,last:String(c.last),move:c.move?{remote:1}:null}));fit(cams[0]);fit(cams[1]);
+      if(seen)v.acts.forEach((n,i)=>{if(n>seen[i])moved(i)});seen=v.acts.slice();remoteBusy=v.busy;sel=v.sel?1:0;
+    }else{
+      const changed=pgm!==v.pgm||pvw!==v.pvw;
+      pgm=v.pgm&3;pvw=v.pvw&3;tb=+v.tb;fade=v.fade;black=!!v.black;com=v.com;ora=v.ora;walk=v.walk;suit=v.suit%3;$('scene').value=v.scene;
+      $('game').hidden=!v.game;if(v.game)['order','coach','score'].forEach((id,i)=>{if($(id).textContent!==v.game[i])$(id).textContent=v.game[i]});
+      if(changed)ui();
+    }
+  }catch(e){}
+}
+function setRole(r){
+  if(game)setMode(false);
+  role=r;document.body.dataset.role=r;seen=null;$('game').hidden=true;$('link').textContent='';
+  if(r!=='all'&&!room)$('link').textContent='La conexión entre dos personas no está disponible al abrir el archivo.';
+  if(r==='all'&&room)room.presence({role:null,st:null}).catch(()=>{});
+  cams.forEach(c=>c.move=null);ui();
+}
+$('role').onchange=e=>{setRole(e.target.value);e.target.blur()};
+(async()=>{try{room=await window.claude?.use('room')}catch(e){}if(room&&role!=='all')$('link').textContent=''})();
+
+/* ---------- loop ---------- */
+const cv={pvw:$('pvw'),pgm:$('pgm'),map:$('map')},g={};for(const k in cv)g[k]=cv[k].getContext('2d');
+let prev=performance.now();
+let wasManual=false;
+function step(dt){
+  const c=cams[sel],sp=+$('speed').value/5;
+  const dx=joy.x+(held.has('ArrowRight')?1:0)-(held.has('ArrowLeft')?1:0);
+  const dy=joy.y+(held.has('ArrowDown')?1:0)-(held.has('ArrowUp')?1:0);
+  const dz=(held.has('+')?1:0)-(held.has('-')?1:0);
+  if(dx||dy||dz){c.move=null;c.x+=dx*c.w*.45*sp*dt;c.y+=dy*c.w*.35*sp*dt;c.w*=Math.exp(-dz*.8*sp*dt);fit(c);c.last='MANUAL';if(!wasManual)acts[sel]++;moved(sel)}
+  wasManual=!!(dx||dy||dz);
+  for(const m of cams){const v=m.move;if(!v||v.remote)continue;v.t=Math.min(1,v.t+dt/v.d);const e=v.t*v.t*(3-2*v.t);
+    for(const a of['x','y','w'])m[a]=v.from[a]+(v.to[a]-v.from[a])*e;fit(m);if(v.t===1)m.move=null}
+  if(role==='cam')return;
+  if(fade&&(fade.t+=dt)>=1)fade=null;
+  if(walk&&(walk.t+=dt/8)>=1){walk=null;suit=(suit+1)%3}
+}
+function frame(now){
+  receive();step(Math.min(.05,(now-prev)/1000));prev=now;
+  draw(g.pvw,pvw,cv.pvw);
+  const mix=fade?[fade.from,pgm,fade.t]:[pgm,pvw,tb];
+  draw(g.pgm,mix[0],cv.pgm);
+  if(mix[2]){g.pgm.globalAlpha=mix[2];draw(g.pgm,mix[1],cv.pgm);g.pgm.globalAlpha=1}
+  ftb=clamp(ftb+(black?.04:-.04),0,1);
+  if(ftb){g.pgm.globalAlpha=ftb;g.pgm.fillStyle='#000';g.pgm.fillRect(0,0,640,360);g.pgm.globalAlpha=1}
+  if($('guide').checked){const x=g.pvw;x.strokeStyle='#ffffffaa';x.lineWidth=1;x.beginPath();for(const k of[1/3,2/3]){x.moveTo(640*k,0);x.lineTo(640*k,360);x.moveTo(0,360*k);x.lineTo(640,360*k)}x.stroke()}
+  view(g.map,{x:W/2,y:H/2,w:W},cv.map);
+  cams.forEach((c,i)=>{const h=c.w*H/W,k=.5;g.map.strokeStyle=i?'#3ad0ff':'#ffd400';g.map.lineWidth=i===sel?5:2;g.map.strokeRect((c.x-c.w/2)*k,(c.y-h/2)*k,c.w*k,h*k)});
+  const c=cams[sel],lcd=`CAM ${sel+1} ${sel===pgm?'● AL AIRE':'  preview'}\n${store?'STORE: elige número':c.last+(c.move?' …':'')}\nZOOM x${(W/c.w).toFixed(1)}\n${msg}`;
+  if($('lcd').textContent!==lcd)$('lcd').textContent=lcd;
+  if(game)judge(now);
+  publish();
+  requestAnimationFrame(frame);
+}
+ui();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
