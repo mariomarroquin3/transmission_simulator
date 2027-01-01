@@ -12,6 +12,8 @@ Open https://mariomarroquin3.github.io/transmission_simulator/ or open `index.ht
 2. One selects **Switcher** and the other **Cámaras** under **Mi puesto**.
 3. Both type the same six-character room code and press **Conectar**. After connecting, the page address includes the code and can be shared.
 
+An optional third device can select **Pantalla** in the same room. It shows preview and program, and while it is connected both operators stop seeing the images and the stage map.
+
 Live state is relayed through Supabase Realtime and is not stored. Anyone who knows a room code can join that room. The page loads `supabase-js` from jsDelivr only when connecting.
 
 ## Features
